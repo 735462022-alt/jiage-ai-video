@@ -1,0 +1,5 @@
+interface:
+  display_name: "佳哥的AI视频"
+  short_description: "面向口播创作者的剪辑、风格包装、封面制作与本地声音设计流程"
+  default_prompt: "用 $jiage-ai-video 处理这条口播，先做代表性视听小样，并设计主画幅封面。"
+

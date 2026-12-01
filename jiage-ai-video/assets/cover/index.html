@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>封面工作台 · 佳哥的AI视频</title>
+<style>
+:root{color-scheme:dark;--bg:#101116;--box:#191b22;--line:#30333f;--fg:#f6f2ea;--muted:#a9aab9;--pink:#f6a7cc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1180px;margin:auto;padding:32px 26px 40px}
+header{display:flex;flex-wrap:wrap;gap:18px;align-items:end;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:21px;margin-bottom:22px}
+h1{margin:3px 0 0;font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-.06em}
+.eyebrow,.meta{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:.18em;color:var(--pink)}
+header p,small,p.note{color:var(--muted)}header p{margin:0;max-width:400px}
+.grid{display:grid;grid-template-columns:minmax(262px,330px) minmax(0,1fr);gap:20px}
+aside,.board{border:1px solid var(--line);border-radius:16px;min-width:0}
+aside{background:var(--box);padding:18px}
+.board{display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 35%,#292c3b,#16171d 68%)}
+.strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 18px;border-bottom:1px solid var(--line)}
+.stage{flex:1;min-height:450px;display:grid;place-items:center;padding:25px;overflow:hidden}
+#preview{display:flex;justify-content:center;width:100%}
+#preview svg{width:auto;max-width:100%;height:auto;max-height:min(68vh,680px);filter:drop-shadow(0 16px 28px #03030ab0)}
+.board .foot{padding:11px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+label{display:block;margin:9px 0 4px;font-size:13px;min-width:0}
+input,select,button{font:inherit}
+input:not([type=checkbox]),select{width:100%;min-width:0;border:1px solid #3b3e4b;border-radius:8px;padding:7px 9px;background:#111219;color:var(--fg)}
+input[type=color]{min-height:37px}
+input[type=file]{font-size:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 7px}
+button{cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#242732;color:var(--fg);padding:8px 13px}
+button.primary{background:var(--pink);color:#231721;border-color:var(--pink);font-weight:750}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.status{margin:7px 0 0;min-height:22px;font-size:12px;color:#f9c9e0}
+@media(max-width:720px){main{padding:19px 12px}.grid{grid-template-columns:1fr}.stage{min-height:335px;padding:12px}#preview svg{max-height:66vh}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="eyebrow">JIAGE AI VIDEO / 01</div><h1>封面工作台</h1></div><p>先让标题能一眼读懂，再补画面。照片只在本机处理，PNG 和可编辑 SVG 均可导出。</p></header>
+<div class="grid">
+<aside aria-label="封面参数">
+<div class="row"><label>风格<select id="theme"><option value="peach">奶油桃粉</option><option value="gold">纪录片黑金</option><option value="blue">蓝紫立体拼贴</option></select></label>
+<label>画幅<select id="ratio"><option value="portrait">3:4 · 1080×1440</option><option value="story">9:16 · 1080×1920</option><option value="social">4:5 · 1080×1350</option><option value="landscape">16:9 · 1920×1080</option></select></label></div>
+<label>栏目短签<input id="label" maxlength="24" value="口播工作台 / 01"></label>
+<label>标题第一行<input id="title1" maxlength="24" value="封面设计"></label>
+<label>标题第二行<input id="title2" maxlength="24" value="先讲清楚"></label>
+<label>底部短句<input id="caption" maxlength="35" value="创作笔记  /  画面·文字·声音"></label>
+<div class="row"><label>点缀色<input type="color" id="accent" value="#f6a7cc"></label>
+<label>照片放法<select id="photoMode"><option value="crop">铺满主体框</option><option value="fit">保留整张 / 抠图</option></select></label></div>
+<label>本地照片（PNG / JPEG / WebP）<input id="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<div class="row"><label>照片左右<input type="range" id="panX" min="-100" max="100" value="0"></label><label>照片上下<input type="range" id="panY" min="-100" max="100" value="0"></label></div>
+<label><input id="guide" type="checkbox"> 预览安全边距（导出不显示）</label>
+<div class="actions"><button class="primary" id="png">下载 PNG</button><button id="svg">下载 SVG</button><button id="clear">移除照片</button></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+</aside>
+<section class="board" aria-label="封面预览">
+<div class="strip"><span class="meta">LIVE PREVIEW</span><span id="dimensions"></span></div>
+<div class="stage"><div id="preview"></div></div>
+<div class="foot">不上传照片 · 不需要账号 · 安全边距仅供排版参考</div>
+</section></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const themes={
+ peach:{bg:'#3b203a',dark:'#24162d',accent:'#f6a7cc',white:'#fff3dd',ink:'#2c172a',panel:'#7b426a',edge:'#b7789e'},
+ gold:{bg:'#231f1b',dark:'#121212',accent:'#e6bf78',white:'#f9efdc',ink:'#211b15',panel:'#484036',edge:'#877255'},
+ blue:{bg:'#23398f',dark:'#121f55',accent:'#f6b6df',white:'#f0f2ff',ink:'#172358',panel:'#465dbb',edge:'#919df1'}
+};
+const layouts={portrait:[1080,1440],story:[1080,1920],social:[1080,1350],landscape:[1920,1080]};
+const fields=['theme','ratio','label','title1','title2','caption','accent','photoMode','panX','panY','guide'];
+let photograph=null, photoRequest=0;
+const fstack='"Noto Sans CJK SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'})[c]);
+const measurer=document.createElement('canvas').getContext('2d');
+const short=(s,n)=>Array.from(String(s).trim()).slice(0,n).join('');
+const rect=(x,y,w,h,fill,extra='')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" '+extra+'/>';
+const tx=(s,x,y,max,cap,fill,weight=800,anchor='start')=>{
+  if(!s)return '';
+  let size=cap; measurer.font=weight+' '+size+'px '+fstack;
+  const w=measurer.measureText(s).width;
+  if(w>max)size=Math.max(18,Math.floor(cap*max/w*.97));
+  return '<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-family="'+esc(fstack)+'" font-weight="'+weight+'" font-size="'+size+'" text-anchor="'+anchor+'">'+esc(s)+'</text>';
+};
+function state(){return Object.fromEntries(fields.map(k=>[k,k==='guide'?$(k).checked:$(k).value]));}
+function svg(opts={}){
+  const s={...state(),...opts}, p=themes[s.theme]||themes.peach, r=layouts[s.ratio]||layouts.portrait;
+  const [w,h]=r, hor=w>h, a=/^#[a-f0-9]{6}$/i.test(s.accent)?s.accent:p.accent;
+  const X=hor?982:78, Y=hor?122:Math.round(h*.335), W=hor?850:w-156,H=hor?830:Math.round(h*.515);
+  const center=X+W/2, middle=Y+H/2;
+  const size1=hor?117:122, size2=hor?134:135, titleWidth=hor?872:w-148;
+  const px=hor?80:76, t0=hor?414:Math.round(h*.173), t1=hor?575:Math.round(h*.286), ly=hor?188:Math.round(h*.085), fy=hor?818:Math.round(h*.925);
+  const geom=s.theme==='gold'?
+    rect(X+38,Y+48,W-76,H-96,'none','stroke="'+p.edge+'" stroke-width="2"')+
+    '<path d="M'+(X+32)+' '+(Y+H-75)+' L'+(X+W-30)+' '+(Y+H-270)+'" stroke="'+a+'" stroke-width="4" opacity=".55"/>'+
+    rect(center-155,middle-137,310,266,p.white,'rx="8" transform="rotate(-12 '+center+' '+middle+')" opacity=".87"')+
+    rect(center-142,middle-34,300,16,p.ink,'transform="rotate(-12 '+center+' '+middle+')" opacity=".3"')
+    :s.theme==='blue'?
+    '<path d="M '+X+' '+(Y+H-81)+' L '+(X+W*.54)+' '+(Y+H*.35)+' L '+(X+W)+' '+(Y+H*.68)+' L '+(X+W*.46)+' '+(Y+H)+' Z" fill="'+p.edge+'" opacity=".25"/>'+
+    rect(center-218,middle-125,402,225,p.edge,'rx="27" transform="rotate(-14 '+center+' '+middle+')"')+
+    rect(center-125,middle-80,360,230,p.white,'rx="23" transform="rotate(11 '+center+' '+middle+')"')+
+    rect(center-60,middle-6,247,24,a,'rx="8" transform="rotate(11 '+center+' '+middle+')"')
+    :'<ellipse cx="'+center+'" cy="'+middle+'" rx="'+Math.min(W*.38,H*.42)+'" ry="'+(H*.35)+'" fill="'+a+'" opacity=".3"/>'+
+    rect(center-170,middle-90,340,180,p.white,'rx="90" transform="rotate(-14 '+center+' '+middle+')"')+
+    '<circle cx="'+(center+110)+'" cy="'+(middle-70)+'" r="60" fill="'+a+'"/>';
+  let image='';
+  if(photograph){
+    const scale=(s.photoMode==='fit'?Math.min:Math.max)(W/photograph.width,H/photograph.height);
+    const iw=photograph.width*scale, ih=photograph.height*scale;
+    const panX=Math.max(-100,Math.min(100,+s.panX||0))/100,panY=Math.max(-100,Math.min(100,+s.panY||0))/100;
+    const dx=(s.photoMode==='fit'?W*.16:Math.max(0,(iw-W)/2))*panX,dy=(s.photoMode==='fit'?H*.16:Math.max(0,(ih-H)/2))*panY;
+    image='<image x="'+(center-iw/2+dx)+'" y="'+(middle-ih/2+dy)+'" width="'+iw+'" height="'+ih+'" href="'+esc(photograph.src)+'"/>';
+  }
+  const marks='<path d="M65 58h35m-35 0v35M'+(w-65)+' 58h-35m35 0v35M65 '+(h-58)+'h35m-35 0v-35M'+(w-65)+' '+(h-58)+'h-35m35 0v-35" stroke="'+a+'" stroke-width="3" opacity=".84"/>';
+  const tag=short(s.label,24), detail=short(s.caption,35);
+  const guide=s.guide?rect(w*.075,h*.09,w*.85,h*.82,'none','stroke="#fff" stroke-width="3" stroke-dasharray="15 10" data-guide="true"'):'';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="封面">'+
+    '<defs><linearGradient id="back" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="'+p.bg+'"/><stop offset="1" stop-color="'+p.dark+'"/></linearGradient><pattern id="grid" width="52" height="52" patternUnits="userSpaceOnUse"><path d="M52 0H0V52" fill="none" stroke="'+p.edge+'" stroke-opacity=".2"/></pattern><clipPath id="art">'+rect(X,Y,W,H,'#fff','rx="'+(s.theme==='gold'?18:42)+'"')+'</clipPath></defs>'+
+    rect(0,0,w,h,'url(#back)')+rect(0,0,w,h,'url(#grid)')+marks+
+    '<g clip-path="url(#art)">'+rect(X,Y,W,H,p.panel)+geom+image+'</g>'+
+    rect(X,Y,W,H,'none','rx="'+(s.theme==='gold'?18:42)+'" stroke="'+p.edge+'" stroke-width="3"')+
+    '<circle cx="'+(X+W-50)+'" cy="'+(Y+48)+'" r="11" fill="'+a+'" opacity=".9"/>'+
+    (tag?rect(px,ly-27,36,6,a,'rx="3"')+tx(tag,px+52,ly-13,hor?780:w-235,29,p.white,650):'')+
+    tx(short(s.title1,24),px,t0,titleWidth,size1,p.white,900)+
+    tx(short(s.title2,24),px,t1,titleWidth,size2,a,900)+
+    (detail?rect(px,fy-40,26,5,a,'rx="2"')+tx(detail,px+43,fy-27,hor?750:w-195,29,p.white,650):'')+
+    guide+'</svg>';
+}
+function render(){const [w,h]=layouts[$('ratio').value]; $('dimensions').textContent=w+' × '+h; $('preview').innerHTML=svg();}
+function status(m){$('status').textContent=m;}
+function set(p={}){for(const k of fields){if(!(k in p))continue;if(k==='guide')$(k).checked=Boolean(p[k]);else if(k==='theme'&&themes[p[k]]){$(k).value=p[k];$('accent').value=themes[p[k]].accent;}else if(k==='ratio'){if(layouts[p[k]])$(k).value=p[k];}else if(k==='photoMode'){if(['crop','fit'].includes(p[k]))$(k).value=p[k];}else if(k!=='theme')$(k).value=p[k];}render();}
+function readBlob(f){return new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(f);});}
+function readImage(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src;});}
+function download(b, ext){const u=URL.createObjectURL(b), a=document.createElement('a');a.href=u;a.download='cover-'+$('theme').value+'-'+$('ratio').value+'.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2500);}
+async function addPhoto(f){const req=++photoRequest;if(!f)return;
+  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20*1024*1024){status('请选择不超过 20 MB 的 PNG、JPEG 或 WebP。');return;}
+  try{
+    const im=await readImage(await readBlob(f));if(req!==photoRequest)return;
+    const d=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*d));c.height=Math.max(1,Math.round(im.naturalHeight*d));
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    photograph={width:c.width,height:c.height,src:c.toDataURL(f.type==='image/jpeg'?'image/jpeg':'image/png',.94)};
+    render();status('照片已载入；SVG 将包含照片副本。');
+  }catch(err){status('照片解码失败，请更换文件。');}
+}
+async function exportPNG(){
+  const s=state(),[w,h]=layouts[s.ratio],blob=new Blob([svg({...s,guide:false})],{type:'image/svg+xml;charset=utf-8'}),u=URL.createObjectURL(blob);
+  try{await document.fonts.ready;const im=await readImage(u), c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0);
+    const b=await new Promise(ok=>c.toBlob(ok,'image/png'));if(!b)throw Error('PNG');download(b,'png');status('PNG 已生成。');
+  }catch(err){status('PNG 导出失败；可先下载 SVG，或换 Chrome / Edge 重试。');}
+  finally{URL.revokeObjectURL(u);}
+}
+for(const k of fields)$(k).addEventListener('input',()=>{if(k==='theme')$('accent').value=themes[$('theme').value].accent;render();});
+$('photo').addEventListener('change',()=>addPhoto($('photo').files[0]));
+$('clear').onclick=()=>{photoRequest++;photograph=null;$('photo').value='';render();status('已移除照片。');};
+$('svg').onclick=()=>{download(new Blob([svg({guide:false})],{type:'image/svg+xml;charset=utf-8'}),'svg');status('SVG 已生成。');};
+$('png').onclick=exportPNG;
+window.coverStudio={set,svg:(opts={})=>svg({...opts,guide:false}),sizes:layouts};
+render();
+</script>
+</body></html>
